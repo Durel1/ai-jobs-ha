@@ -1,0 +1,28 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: node-agent-demo
+  namespace: ai-jobs
+spec:
+  selector:
+    matchLabels:
+      app: node-agent-demo
+  template:
+    metadata:
+      labels:
+        app: node-agent-demo
+    spec:
+      nodeSelector:
+        role: app-worker
+      containers:
+        - name: agent
+          image: busybox:1.36
+          command: ["sh", "-c"]
+          args: ["while true; do echo worker-alive; sleep 20; done"]
+          resources:
+            requests:
+              cpu: 5m
+              memory: 8Mi
+            limits:
+              cpu: 50m
+              memory: 32Mi

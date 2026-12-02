@@ -1,0 +1,14 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: csv-check
+  namespace: ai-jobs
+spec:
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: check
+          image: busybox:1.36
+          command: ["sh", "-c", "echo 'Contrôle CSV terminé'; date"]
+  backoffLimit: 1
