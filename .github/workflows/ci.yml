@@ -11,26 +11,45 @@ jobs:
   smoke-test:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+
     steps:
       - name: Checkout
         uses: actions/checkout@v6
+
       - name: Build image
         run: docker build --platform linux/amd64 -t ai-jobs-dashboard:ci .
+
       - name: Start dashboard
         run: docker run -d --name ai-jobs-ci -p 127.0.0.1:8081:8000 ai-jobs-dashboard:ci
+
       - name: Check HTTP endpoints
+        shell: bash
         run: |
           base=http://127.0.0.1:8081
-          curl -fsS --retry 10 --retry-connrefused --retry-delay 1 --max-time 5 "$base/health" |
-            jq -e '.status == "ok" and .rows == 1500'
+          health_response=$(mktemp)
+
+          for attempt in {1..30}; do
+            if curl -fsS --max-time 5 "$base/health" -o "$health_response"; then
+              break
+            fi
+            if [ "$attempt" -eq 30 ]; then
+              echo "Dashboard did not become ready after 30 attempts"
+              exit 1
+            fi
+            sleep 1
+          done
+
+          jq -e '.status == "ok" and .rows == 1500' "$health_response"
           curl -fsS --max-time 5 "$base/" -o /dev/null
           curl -fsS --max-time 5 "$base/api/stats" |
             jq -e '.jobs == 1500 and .avg_salary == 194892'
           curl -fsS --max-time 5 "$base/api/stats?country=USA&category=AI%20Engineering" |
             jq -e '.jobs == 247'
+
       - name: Show logs on failure
         if: failure()
-        run: docker logs ai-jobs-ci 2>/dev/null || true
+        run: docker logs ai-jobs-ci || true
+
       - name: Remove test container
         if: always()
         run: docker rm -f ai-jobs-ci 2>/dev/null || true
